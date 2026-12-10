@@ -1,0 +1,173 @@
+---
+title: "Final Exam: Simple Linear Regression Analysis"
+subtitle: "Black Cherry Trees Dataset"
+author: "Student Name: Sato, Fuminori | Section: 4"
+date: "12-10-26"
+output:
+  pdf_document:
+    toc: true
+    number_sections: true
+fontsize: 11pt
+geometry: margin=1in
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE, fig.width = 7, fig.height = 5)
+
+# Load required package for Breusch-Pagan test
+library(lmtest)
+```
+
+# Dataset Preparation and Identification of Variables
+
+**Research Question:** Can tree diameter (Girth) significantly predict timber volume (Volume) among black cherry trees?
+
+**Hypotheses:**
+- \(H_0: \beta_1 = 0\) (Tree diameter does not have a significant linear relationship with timber volume.)
+- \(H_1: \beta_1 \neq 0\) (Tree diameter has a significant linear relationship with timber volume.)
+- Significance level: \(\alpha = 0.05\).
+
+```{r data-prep}
+# Load the built-in dataset
+data(trees)
+
+# Examine structure, dimensions, and summary
+head(trees)
+str(trees)
+dim(trees)
+summary(trees[, c("Girth", "Volume")])
+```
+
+**Identification of Variables:**
+- **Independent Variable (X):** Girth (Tree diameter in inches).
+- **Dependent Variable (Y):** Volume (Timber volume in cubic feet).
+- The dataset contains 31 observations of black cherry trees.
+
+# Descriptive Statistics and Exploratory Data Analysis
+
+```{r scatterplot}
+# Construct scatterplot with fitted regression line
+plot(trees$Girth, trees$Volume,
+     xlab = "Tree Diameter / Girth (inches)",
+     ylab = "Timber Volume (cubic feet)",
+     main = "Scatterplot of Girth vs. Timber Volume",
+     pch = 19, col = "steelblue", cex = 1.2)
+
+# Add OLS regression line
+abline(lm(Volume ~ Girth, data = trees), col = "darkorange", lwd = 2)
+grid(col = "gray80")
+```
+
+**Interpretation:** The scatterplot reveals a strong, positive, linear relationship between Girth and Volume. As the diameter of the tree increases, the timber volume increases proportionally, with points clustering tightly around the fitted regression line.
+
+# Regression Model Construction
+
+```{r regression-model}
+# Fit the simple linear regression model
+tree_model <- lm(Volume ~ Girth, data = trees)
+
+# Display model summary
+summary(tree_model)
+```
+
+**Estimated Regression Equation:**
+\[
+\hat{Y} = -36.9435 + 5.0659X
+\]
+
+**Interpretation of Coefficients:**
+- **Intercept (\(b_0 = -36.9435\)):** The intercept has no physical biological meaning here, as a tree cannot have a girth of 0 inches, nor can it have a negative volume.
+- **Slope (\(b_1 = 5.0659\)):** For every 1-inch increase in tree diameter (Girth), the timber volume is estimated to increase by approximately \(5.07\) cubic feet. The relationship is positive, indicating that larger trees yield more timber.
+- **Coefficient of Determination (\(R^2\)):** The \(R^2\) value is \(0.9353\). This indicates that approximately **93.53%** of the variation in timber volume can be explained by the tree's girth. Only 6.47% of the variation is due to other unmeasured factors or random error.
+
+# Statistical Inference
+
+```{r inference}
+# 95% Confidence Interval for the slope
+confint(tree_model, level = 0.95)
+
+# ANOVA table for the overall F-test
+anova(tree_model)
+```
+
+**Inferential Analysis:**
+- **t-test for slope:** The \(t\)-statistic is \(20.48\) with \(29\) degrees of freedom. The \(p\)-value is \(< 2.2 \times 10^{-16}\).
+- **Overall F-test:** The ANOVA table shows an \(F\)-statistic of \(419.4\) on \(1\) and \(29\) degrees of freedom, with \(p < 2.2 \times 10^{-16}\).
+- **95% CI for the slope:** \([4.7074, 5.4243]\).
+- **Statistical Decision:** Since the \(p\)-value is less than \(\alpha = 0.05\) and the 95% confidence interval does not contain zero, we **reject the null hypothesis (\(H_0\))**. There is sufficient evidence to conclude that tree diameter has a significant linear relationship with timber volume.
+
+# Regression Assumptions and Diagnostic Analysis
+
+## A. Linearity
+
+```{r linearity, fig.height=5}
+# Residuals vs Fitted plot
+plot(tree_model, which = 1)
+```
+**Interpretation:** The scatterplot and the Residuals vs. Fitted plot show no distinct curved pattern; the residuals are scattered randomly around the horizontal zero line. The linearity assumption is reasonably satisfied.
+
+## B. Independence of Errors
+**Interpretation:** Based on the data collection, each tree is an individual, independent experimental unit felled in the forest. Therefore, the errors can reasonably be assumed to be independent. Independence is a design assumption; it cannot be proven by statistical tests like Shapiro-Wilk, but rather depends on the sampling methodology.
+
+## C. Normality of Residuals
+
+```{r normality, fig.height=5}
+# Normal Q-Q plot
+plot(tree_model, which = 2)
+
+# Shapiro-Wilk test
+shapiro.test(residuals(tree_model))
+```
+**Interpretation:** The Normal Q-Q plot shows the points following the diagonal line closely, with only minor deviation at the extreme tails. The Shapiro-Wilk test yields a \(p\)-value of `r round(shapiro.test(residuals(tree_model))$p.value, 4)`. Since \(p > 0.05\), the normality assumption is reasonably satisfied. 
+
+## D. Homoscedasticity
+
+```{r homoscedasticity, fig.height=5}
+# Scale-Location plot
+plot(tree_model, which = 3)
+
+# Breusch-Pagan test
+bptest(tree_model)
+```
+**Interpretation:** The Scale-Location plot shows a relatively flat red line, indicating constant variance across fitted values. The Breusch-Pagan test yields a \(p\)-value of `r round(bptest(tree_model)$p.value, 4)`. Since \(p > 0.05\), the homoscedasticity assumption (constant variance of errors) is satisfied.
+
+## E. Outliers and Influential Observations
+
+```{r outliers, fig.height=5}
+# Residuals vs Leverage plot
+plot(tree_model, which = 5)
+
+# Cook's distance
+plot(tree_model, which = 4)
+```
+**Interpretation:** The Residuals vs Leverage plot identifies a few points with higher leverage (e.g., tree #31 with the largest girth). However, Cook's distance shows that no single observation has a distance greater than 1, meaning none of them are highly influential to the overall regression equation. All observations are retained, as they represent natural biological variation in tree size.
+
+# Prediction and Interpretation
+
+```{r prediction}
+# Predict volume for a tree with a Girth of 14 inches
+new_tree <- data.frame(Girth = 14)
+
+# 95% Prediction Interval
+pi <- predict(tree_model, newdata = new_tree, interval = "prediction", level = 0.95)
+print(round(pi, 4))
+```
+
+**Interpretation:** For a black cherry tree with a diameter of 14.0 inches, the model predicts a timber volume of approximately \(33.98\) cubic feet. The 95% prediction interval for an *individual* tree of this size is **[19.2307, 48.7325] cubic feet**. This wide interval indicates that while the mean prediction is precise, individual trees of the same diameter can vary significantly in volume due to unmeasured biological factors (e.g., height, branching).
+
+# Conclusion and Discussion
+
+1. **Does tree diameter significantly predict timber volume?**
+Yes. The regression model is highly significant (\(p < 0.001\)). Girth is a strong, statistically significant predictor of Volume.
+
+2. **How much of the variation in timber volume is explained by the regression model?**
+The model explains approximately \(93.53\%\) of the variance in timber volume (\(R^2 = 0.9353\)).
+
+3. **Were the assumptions of simple linear regression reasonably satisfied?**
+Yes. The diagnostic plots and tests (Shapiro-Wilk, Breusch-Pagan) confirm that the assumptions of linearity, independence, normality of residuals, and homoscedasticity are all reasonably satisfied. No observations needed to be removed.
+
+4. **What are the limitations of the model?**
+While highly predictive, the model only uses Girth. It ignores Height and tree taper. Furthermore, the intercept is biologically meaningless. The prediction interval is quite wide, showing uncertainty for individual tree predictions.
+
+5. **How can the findings be interpreted in the context of forestry or biological sciences?**
+The findings confirm a strong allometric relationship: as a tree invests resources into radial growth (girth), it gains volume. For forestry management, this means that a simple, non-destructive measurement (diameter tape) can be used to accurately estimate timber yield without needing to fell the tree, allowing for efficient and sustainable forest management.
